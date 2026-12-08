@@ -340,7 +340,7 @@ export default function Potluck() {
               <ul>
                 {needs.slice(0, 4).map((need) => (
                   <li key={need.id}>
-                    <span className="potluck-chip">{need.label}</span>
+                    <span className={`potluck-chip potluck-cat-${need.id}`}>{need.label}</span>
                     <span>
                       {entries.length === 0 ? need.hint : `${needMessage(need)} (${need.hint})`}
                     </span>
@@ -391,7 +391,7 @@ export default function Potluck() {
           {loadState === 'ready' && (
             <div className="potluck-grid">
               {grouped.map((group) => (
-                <div key={group.id} className={`potluck-category${group.items.length === 0 ? ' is-empty' : ''}`}>
+                <div key={group.id} className={`potluck-category potluck-cat-${group.id}${group.items.length === 0 ? ' is-empty' : ''}`}>
                   <h3>
                     {group.label} <span className="potluck-category-count">{group.items.length}</span>
                   </h3>

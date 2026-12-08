@@ -1,12 +1,19 @@
 /* Base styles: palette, type, buttons and modal. Page styles are in potluck.css. */
 
 :root {
-  --periwinkle: #82abf2;
-  --periwinkle-ink: #3f5fb0;
+  /* Holiday palette */
+  --pine: #1f4d3a;
+  --pine-dark: #163a2b;
+  --cranberry: #b3263a;
+  --cranberry-dark: #8e1c2d;
+  --gold: #e8c26b;
+  --gold-soft: #fdf3dc;
+  --gold-ink: #a8771c;
+  --cream: #fbf7f0;
   --black: #000000;
   --white: #ffffff;
-  --ink: #111111;
-  --line: #d8d8d8;
+  --ink: #1d1d1b;
+  --line: #e7e0d3;
 
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'Space Mono', 'Courier New', monospace;
@@ -21,7 +28,7 @@ body {
   margin: 0;
   font-family: var(--font-body);
   color: var(--ink);
-  background: var(--white);
+  background: var(--cream);
 }
 
 .eyebrow {
@@ -61,7 +68,7 @@ body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(22, 58, 43, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,6 +103,6 @@ body {
 }
 
 .modal-close:hover {
-  color: var(--periwinkle-ink);
+  color: var(--cranberry);
 }
 
