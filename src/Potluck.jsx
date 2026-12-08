@@ -108,7 +108,7 @@ function DishFields({ form, onChange, idPrefix }) {
         maxLength={limits.dish}
         value={form.dish}
         onChange={onChange}
-        placeholder="e.g. Grandma's mac & cheese"
+        placeholder="e.g. baked mac & cheese"
       />
 
       {form.dish.trim() && (
