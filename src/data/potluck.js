@@ -4,7 +4,7 @@
 export const event = {
   title: 'Cousin Christmas 2026',
   date: 'Sunday, December 20 · 3pm', // free text, shown under the title
-  location: 'Divi & Josh\'s house', // optional — leave blank to hide
+  location: "Divi & Josh's house", // optional — leave blank to hide
   note: '', // optional line under the date — leave blank to hide
 }
 
@@ -32,7 +32,9 @@ export const supplies = [
 
 // Polls shown inside a dish category's card while that category is still empty;
 // the poll disappears once someone signs up for a dish in it. One vote per browser.
-export const polls = [{ id: 'need-apps', category: 'appetizer', question: 'Do we need apps?', options: ['Yes', 'No'] }]
+export const polls = [
+  { id: 'need-apps', category: 'appetizer', question: 'Do we need apps?', options: ['Yes', 'No', 'I don’t care'] },
+]
 
 // Emoji people can react with, on dishes and comments.
 export const reactionEmoji = ['😋', '❤️', '🙌', '😂', '🔥', '🎄']
@@ -40,4 +42,13 @@ export const reactionEmoji = ['😋', '❤️', '🙌', '😂', '🔥', '🎄']
 export const categoryIds = categories.map((c) => c.id)
 export const supplyIds = supplies.map((s) => s.id)
 
-export const limits = { name: 60, dish: 80, notes: 160, comment: 300, allergy: 80, maxEntries: 300, maxComments: 2000, maxAllergies: 100 }
+export const limits = {
+  name: 60,
+  dish: 80,
+  notes: 160,
+  comment: 300,
+  allergy: 80,
+  maxEntries: 300,
+  maxComments: 2000,
+  maxAllergies: 100,
+}
