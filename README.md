@@ -22,3 +22,7 @@ npm run dev
 ```
 
 Locally the API uses an in-memory list (reset when the dev server restarts) unless the Redis variables are set.
+
+## Link preview image
+
+`public/og-image.png` (1200×630) is what shows when the link is shared. It's rendered from `design/og-image.html`; if the domain changes, update the `og:url` / `og:image` tags in `index.html`.

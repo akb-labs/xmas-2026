@@ -1,0 +1,53 @@
+<!doctype html><html><head>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;overflow:hidden;background:#1f4d3a;font-family:'Space Grotesk',sans-serif;color:#fbf7f0;position:relative}
+.glow{position:absolute;right:120px;top:40px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(232,194,107,.30),transparent 65%)}
+.snow{position:absolute;inset:0}
+.text{position:absolute;left:80px;top:72px;width:640px}
+.eyebrow{font-family:'Space Mono',monospace;font-size:26px;letter-spacing:.08em;color:#e8c26b;text-transform:uppercase;margin-bottom:26px}
+h1{font-size:96px;line-height:.98;font-weight:700;margin-bottom:34px}
+.meta{font-family:'Space Mono',monospace;font-size:28px;color:#f3e6c4;line-height:1.5}
+.stripe{position:absolute;left:0;right:0;bottom:0;height:22px;background:#b3263a;box-shadow:0 -10px 0 #e8c26b}
+.tree{position:absolute;right:110px;top:46px}
+</style></head><body>
+<div class="glow"></div>
+<svg class="snow" width="1200" height="630">
+  <g fill="#fbf7f0" opacity=".35">
+    <circle cx="60" cy="60" r="3"/><circle cx="250" cy="30" r="2"/><circle cx="380" cy="50" r="3"/><circle cx="540" cy="100" r="2"/>
+    <circle cx="700" cy="40" r="3"/><circle cx="1150" cy="80" r="3"/><circle cx="1110" cy="380" r="2"/><circle cx="760" cy="500" r="3"/>
+    <circle cx="640" cy="560" r="2"/><circle cx="120" cy="560" r="3"/><circle cx="430" cy="580" r="2"/><circle cx="1170" cy="520" r="2"/>
+  </g>
+</svg>
+<div class="text">
+  <div class="eyebrow">Potluck sign-up</div>
+  <h1>Cousin Christmas 2026</h1>
+  <div class="meta">Sunday, Dec 20 · 3pm<br>Divi &amp; Josh's house</div>
+</div>
+<svg class="tree" width="380" height="520" viewBox="0 0 380 520">
+  <!-- trunk -->
+  <rect x="166" y="440" width="48" height="56" rx="6" fill="#7a4b2a"/>
+  <!-- tiers -->
+  <path d="M190 70 L290 200 L250 200 L330 310 L280 310 L360 440 L20 440 L100 310 L50 310 L130 200 L90 200 Z" fill="#2f7a4a"/>
+  <path d="M190 70 L290 200 L250 200 L330 310 L280 310 L360 440 L190 440 Z" fill="#276b40"/>
+  <!-- garland -->
+  <path d="M118 190 Q190 225 262 190" stroke="#e8c26b" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M86 300 Q190 345 294 300" stroke="#e8c26b" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M54 425 Q190 475 326 425" stroke="#e8c26b" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <!-- ornaments -->
+  <g>
+    <circle cx="160" cy="160" r="13" fill="#b3263a"/><circle cx="228" cy="232" r="13" fill="#fbf7f0"/>
+    <circle cx="140" cy="258" r="13" fill="#e8c26b"/><circle cx="250" cy="275" r="13" fill="#b3263a"/>
+    <circle cx="105" cy="372" r="14" fill="#fbf7f0"/><circle cx="190" cy="360" r="14" fill="#b3263a"/>
+    <circle cx="275" cy="385" r="14" fill="#e8c26b"/><circle cx="215" cy="410" r="13" fill="#2a6496"/>
+    <circle cx="150" cy="405" r="12" fill="#e8c26b"/>
+  </g>
+  <!-- star -->
+  <path d="M190 18 L203 52 L240 53 L211 75 L222 111 L190 90 L158 111 L169 75 L140 53 L177 52 Z" fill="#e8c26b"/>
+  <!-- gifts -->
+  <rect x="40" y="452" width="80" height="58" rx="5" fill="#b3263a"/><rect x="74" y="452" width="12" height="58" fill="#e8c26b"/><rect x="40" y="474" width="80" height="12" fill="#e8c26b"/>
+  <rect x="262" y="462" width="70" height="48" rx="5" fill="#2a6496"/><rect x="291" y="462" width="12" height="48" fill="#fbf7f0"/><rect x="262" y="480" width="70" height="12" fill="#fbf7f0"/>
+</svg>
+<div class="stripe"></div>
+</body></html>
