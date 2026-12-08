@@ -16,9 +16,21 @@ export const categories = [
   { id: 'side', label: 'Sides', hint: 'veggies, potatoes, salads, rolls', share: 0.22 },
   { id: 'dessert', label: 'Desserts', hint: 'pies, cookies, cake', share: 0.15 },
   { id: 'drinks', label: 'Drinks', hint: 'wine, beer, soda, sparkling water', share: 0.13 },
-  { id: 'supplies', label: 'Supplies', hint: 'plates, cups, napkins, ice', share: 0.07 },
+]
+
+// Supplies aren't dishes: each one is claimed by one person.
+export const supplies = [
+  { id: 'plates', label: 'Plates' },
+  { id: 'napkins', label: 'Napkins' },
+  { id: 'forks', label: 'Forks' },
+  { id: 'spoons', label: 'Spoons' },
+  { id: 'knives', label: 'Knives' },
+  { id: 'serving-utensils', label: 'Serving utensils' },
+  { id: 'cups', label: 'Cups' },
+  { id: 'ice', label: 'Ice' },
 ]
 
 export const categoryIds = categories.map((c) => c.id)
+export const supplyIds = supplies.map((s) => s.id)
 
-export const limits = { name: 60, dish: 80, notes: 160, comment: 300, maxEntries: 300, maxComments: 2000 }
+export const limits = { name: 60, dish: 80, notes: 160, comment: 300, allergy: 80, maxEntries: 300, maxComments: 2000, maxAllergies: 100 }

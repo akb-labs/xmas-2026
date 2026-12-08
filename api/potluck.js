@@ -1,9 +1,10 @@
 // Vercel serverless function: GET/POST/PUT/DELETE /api/potluck
-// GET returns all dishes and their comments; comments are added in api/comments.js.
+// GET returns everything on the page: dishes, comments, allergies and supply claims.
+// Comments, allergies and supplies are changed through their own routes in api/.
 import { randomUUID } from 'node:crypto'
 import { categoryIds, limits } from '../src/data/potluck.js'
 import { categorize } from '../src/utils/categorize.js'
-import { entriesStore, commentsStore, send, readBody, clean, storageMissing } from './_store.js'
+import { entriesStore, commentsStore, allergiesStore, suppliesStore, send, readBody, clean, storageMissing } from './_store.js'
 
 function validate(body) {
   const fields = {
@@ -15,6 +16,9 @@ function validate(body) {
   if (!categoryIds.includes(fields.category)) fields.category = categorize(fields.dish) ?? ''
   if (!fields.name) return { error: 'Please add your name.' }
   if (!fields.dish) return { error: 'Please add what you’re bringing.' }
+  if (fields.category === 'supplies') {
+    return { error: 'Supplies have their own checklist on the page. Claim one there instead.' }
+  }
   if (!categoryIds.includes(fields.category)) return { error: 'Please pick a category.' }
   return { fields }
 }
@@ -24,9 +28,19 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const [entries, comments] = await Promise.all([entriesStore.all(), commentsStore.all()])
+      const [entries, comments, allergies, supplies] = await Promise.all([
+        entriesStore.all(),
+        commentsStore.all(),
+        allergiesStore.all(),
+        suppliesStore.all(),
+      ])
       const byDate = (a, b) => a.createdAt.localeCompare(b.createdAt)
-      return send(res, 200, { entries: entries.sort(byDate), comments: comments.sort(byDate) })
+      return send(res, 200, {
+        entries: entries.sort(byDate),
+        comments: comments.sort(byDate),
+        allergies: allergies.sort(byDate),
+        supplies, // claims only; the list of supplies is in src/data/potluck.js
+      })
     }
 
     const body = await readBody(req)

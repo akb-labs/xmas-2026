@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { event, categories, limits } from './data/potluck'
+import { event, categories, supplies, limits } from './data/potluck'
 import { useModalDismiss } from './hooks/useModalDismiss'
 import { categorize } from './utils/categorize'
 import './potluck.css'
@@ -11,7 +11,13 @@ const categoryById = Object.fromEntries(categories.map((c) => [c.id, c]))
 // form.category is '' while the category is picked automatically from the dish
 // name, and holds an id once someone chooses one by hand.
 const emptyForm = { name: '', dish: '', category: '', notes: '' }
-const effectiveCategory = (form) => form.category || categorize(form.dish) || ''
+// The category guessed from a dish name, if it's one of the dish categories
+// (supplies like "plates" are guessed too, but those live in the checklist).
+const dishCategory = (dish) => {
+  const guess = categorize(dish)
+  return guess in categoryById ? guess : null
+}
+const effectiveCategory = (form) => form.category || dishCategory(form.dish) || ''
 
 async function api(method, body, url = API) {
   const response = await fetch(url, {
@@ -43,14 +49,20 @@ function getNeeds(entries) {
     .sort((a, b) => b.urgent - a.urgent || b.gap - a.gap)
 }
 
+function listOf(items) {
+  if (items.length <= 2) return items.join(' and ')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
 function needMessage(need) {
   if (need.count === 0) return `Nobody's bringing ${need.label.toLowerCase()} yet`
   return `Only ${need.count} ${need.count === 1 ? 'dish' : 'dishes'} in ${need.label.toLowerCase()} so far`
 }
 
 function CategoryPicker({ form, onChange, idPrefix }) {
-  const guess = categorize(form.dish)
+  const guess = dishCategory(form.dish)
   const current = effectiveCategory(form)
+  const looksLikeSupply = categorize(form.dish) === 'supplies'
 
   if (guess && !form.category) {
     return (
@@ -69,8 +81,13 @@ function CategoryPicker({ form, onChange, idPrefix }) {
 
   return (
     <div className="potluck-autocat">
+      {looksLikeSupply && (
+        <p className="potluck-supply-hint">
+          Bringing supplies? Claim them in the <a href="#supplies">Supplies checklist</a> instead.
+        </p>
+      )}
       <label htmlFor={`${idPrefix}-category`}>
-        {guess ? 'Category' : 'Not sure where this goes. Pick a category:'}
+        {guess ? 'Category' : looksLikeSupply ? 'Or, if it’s a dish, pick a category:' : 'Not sure where this goes. Pick a category:'}
       </label>
       <select id={`${idPrefix}-category`} name="category" required value={current} onChange={onChange}>
         <option value="" disabled>
@@ -86,7 +103,7 @@ function CategoryPicker({ form, onChange, idPrefix }) {
   )
 }
 
-function DishFields({ form, onChange, idPrefix }) {
+function DishFields({ form, onChange, idPrefix, allergies = [] }) {
   return (
     <>
       <label htmlFor={`${idPrefix}-name`}>Your name</label>
@@ -113,6 +130,13 @@ function DishFields({ form, onChange, idPrefix }) {
 
       {form.dish.trim() && (
         <CategoryPicker form={form} onChange={onChange} idPrefix={idPrefix} />
+      )}
+
+      {allergies.length > 0 && (
+        <p className="potluck-allergy-reminder">
+          <strong>Keep in mind:</strong>{' '}
+          {allergies.map((a) => `${a.allergy} (${a.name})`).join(', ')}
+        </p>
       )}
 
       <label htmlFor={`${idPrefix}-notes`}>
@@ -241,12 +265,254 @@ function CommentThread({ entry, comments, onAdded, onRemoved }) {
   )
 }
 
+function InlineConfirm({ question, yes, onYes, onNo, busy }) {
+  return (
+    <span className="potluck-inline-confirm">
+      {question}{' '}
+      <button type="button" className="potluck-link-danger" onClick={onYes} disabled={busy}>
+        {busy ? 'Working…' : yes}
+      </button>{' '}
+      <button type="button" className="potluck-link" onClick={onNo} disabled={busy}>
+        Cancel
+      </button>
+    </span>
+  )
+}
+
+function AllergyItem({ item, onRemoved }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function remove() {
+    setBusy(true)
+    setError('')
+    try {
+      await api('DELETE', { id: item.id }, '/api/allergies')
+      onRemoved(item.id)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="potluck-allergy">
+      <span>
+        <strong>{item.allergy}</strong> · {item.name}
+      </span>
+      {confirming ? (
+        <InlineConfirm question="Remove?" yes="Yes, remove" onYes={remove} onNo={() => setConfirming(false)} busy={busy} />
+      ) : (
+        <button
+          type="button"
+          className="potluck-allergy-remove"
+          onClick={() => setConfirming(true)}
+          aria-label={`Remove ${item.allergy} for ${item.name}`}
+        >
+          ×
+        </button>
+      )}
+      {error && <span className="potluck-error">{error}</span>}
+    </li>
+  )
+}
+
+function AllergySection({ allergies, onAdded, onRemoved, ready }) {
+  const [allergy, setAllergy] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const { allergy: item } = await api('POST', { allergy, name }, '/api/allergies')
+      onAdded(item)
+      setAllergy('')
+      setName('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="potluck-allergies" aria-labelledby="allergies-heading">
+      <div className="potluck-allergies-head">
+        <h2 id="allergies-heading">Allergies</h2>
+        <p>Let everyone know so they can cook around them.</p>
+      </div>
+      {ready && allergies.length === 0 && <p className="potluck-muted">No allergies added yet.</p>}
+      {allergies.length > 0 && (
+        <ul className="potluck-allergy-list">
+          {allergies.map((a) => (
+            <AllergyItem key={a.id} item={a} onRemoved={onRemoved} />
+          ))}
+        </ul>
+      )}
+      <form className="potluck-allergy-form" onSubmit={handleSubmit}>
+        <input
+          aria-label="Allergy"
+          placeholder="Allergy (e.g. peanuts)"
+          required
+          maxLength={limits.allergy}
+          value={allergy}
+          onChange={(e) => setAllergy(e.target.value)}
+        />
+        <input
+          aria-label="Who has it"
+          placeholder="Who has it"
+          required
+          maxLength={limits.name}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit" className="btn-outline potluck-btn-solid" disabled={busy}>
+          {busy ? 'Adding…' : 'Add allergy'}
+        </button>
+      </form>
+      {error && <p className="potluck-error">{error}</p>}
+    </section>
+  )
+}
+
+function SupplyRow({ supply, claim, onClaimed, onUnclaimed }) {
+  const [mode, setMode] = useState('idle') // idle | claiming | confirm-unclaim
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function run(action) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      setMode('idle')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const startClaim = () => {
+    setName(window.localStorage.getItem(NAME_KEY) || '')
+    setMode('claiming')
+  }
+
+  const submitClaim = (e) => {
+    e.preventDefault()
+    run(async () => {
+      const response = await fetch('/api/supplies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: supply.id, name }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (response.status === 409 && data.claim) onClaimed(data.claim) // someone beat them to it
+      if (!response.ok) throw new Error(data.error || 'Something went wrong. Try again in a moment.')
+      window.localStorage.setItem(NAME_KEY, name.trim())
+      onClaimed(data.claim)
+    })
+  }
+
+  const unclaim = () =>
+    run(async () => {
+      await api('DELETE', { id: supply.id, claimedAt: claim.claimedAt }, '/api/supplies')
+      onUnclaimed(supply.id)
+    })
+
+  return (
+    <li className={`potluck-supply${claim ? ' is-claimed' : ''}`}>
+      <div className="potluck-supply-row">
+        <span className="potluck-supply-check" aria-hidden="true">
+          {claim ? '✓' : ''}
+        </span>
+        <span className="potluck-supply-label">{supply.label}</span>
+        {claim && mode !== 'confirm-unclaim' && (
+          <>
+            <span className="potluck-supply-who">{claim.name}</span>
+            <button type="button" className="potluck-supply-action" onClick={() => setMode('confirm-unclaim')}>
+              Change
+            </button>
+          </>
+        )}
+        {!claim && mode === 'idle' && (
+          <button type="button" className="potluck-supply-claim" onClick={startClaim}>
+            I’ll bring it
+          </button>
+        )}
+      </div>
+      {mode === 'claiming' && !claim && (
+        <form className="potluck-supply-form" onSubmit={submitClaim}>
+          <input
+            aria-label={`Your name for ${supply.label}`}
+            placeholder="Your name"
+            required
+            autoFocus
+            maxLength={limits.name}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="potluck-supply-claim" disabled={busy}>
+            {busy ? 'Saving…' : 'Claim'}
+          </button>
+          <button type="button" className="potluck-link" onClick={() => setMode('idle')} disabled={busy}>
+            Cancel
+          </button>
+        </form>
+      )}
+      {mode === 'confirm-unclaim' && claim && (
+        <p className="potluck-supply-confirm">
+          <InlineConfirm
+            question={`Take ${claim.name} off ${supply.label.toLowerCase()}?`}
+            yes="Yes, remove"
+            onYes={unclaim}
+            onNo={() => setMode('idle')}
+            busy={busy}
+          />
+        </p>
+      )}
+      {error && <p className="potluck-error">{error}</p>}
+    </li>
+  )
+}
+
+function SuppliesCard({ claims, onClaimed, onUnclaimed }) {
+  const claimed = supplies.filter((s) => claims[s.id]).length
+  return (
+    <div id="supplies" className="potluck-category potluck-cat-supplies potluck-supplies">
+      <h3>
+        Supplies{' '}
+        <span className="potluck-category-count">
+          {claimed}/{supplies.length}
+        </span>
+      </h3>
+      <ul>
+        {supplies.map((supply) => (
+          <SupplyRow
+            key={supply.id}
+            supply={supply}
+            claim={claims[supply.id]}
+            onClaimed={onClaimed}
+            onUnclaimed={onUnclaimed}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function EditModal({ entry, onClose, onSaved, onRemoved }) {
   const [form, setForm] = useState({
     name: entry.name,
     dish: entry.dish,
     // Stay automatic if the saved category is what the dish name suggests.
-    category: categorize(entry.dish) === entry.category ? '' : entry.category,
+    category: dishCategory(entry.dish) === entry.category ? '' : entry.category,
     notes: entry.notes || '',
   })
   // step: editing -> confirm-save | confirm-remove
@@ -367,6 +633,8 @@ function EditModal({ entry, onClose, onSaved, onRemoved }) {
 export default function Potluck() {
   const [entries, setEntries] = useState([])
   const [comments, setComments] = useState([])
+  const [allergies, setAllergies] = useState([])
+  const [claims, setClaims] = useState({}) // supply id -> claim
   const [openThread, setOpenThread] = useState(null)
   const [loadState, setLoadState] = useState('loading') // loading | ready | error
   const [loadError, setLoadError] = useState('')
@@ -378,9 +646,11 @@ export default function Potluck() {
 
   const load = useCallback(async () => {
     try {
-      const { entries: list, comments: commentList = [] } = await api('GET')
-      setEntries(list)
-      setComments(commentList)
+      const data = await api('GET')
+      setEntries(data.entries)
+      setComments(data.comments || [])
+      setAllergies(data.allergies || [])
+      setClaims(Object.fromEntries((data.supplies || []).map((c) => [c.id, c])))
       setLoadState('ready')
     } catch (err) {
       setLoadError(err.message)
@@ -402,6 +672,7 @@ export default function Potluck() {
   }, [load])
 
   const needs = useMemo(() => getNeeds(entries), [entries])
+  const unclaimed = supplies.filter((s) => !claims[s.id])
   const grouped = useMemo(
     () =>
       categories.map((c) => ({ ...c, items: entries.filter((e) => e.category === c.id) })),
@@ -442,17 +713,24 @@ export default function Potluck() {
         {event.note && <p className="potluck-note">{event.note}</p>}
       </header>
 
+      <AllergySection
+        allergies={allergies}
+        ready={loadState === 'ready'}
+        onAdded={(a) => setAllergies((prev) => [...prev, a])}
+        onRemoved={(id) => setAllergies((prev) => prev.filter((a) => a.id !== id))}
+      />
+
       <div className="potluck-layout">
         <section className="potluck-panel" aria-labelledby="add-heading">
           <h2 id="add-heading">Add your dish</h2>
 
-          {loadState === 'ready' && needs.length > 0 && (
+          {loadState === 'ready' && (needs.length > 0 || unclaimed.length > 0) && (
             <div className="potluck-needs">
               <p className="potluck-needs-title">
                 {entries.length === 0 ? 'Nothing yet. Be the first! The meal still needs:' : 'The meal could use:'}
               </p>
               <ul>
-                {needs.slice(0, 4).map((need) => (
+                {needs.slice(0, 3).map((need) => (
                   <li key={need.id}>
                     <span className={`potluck-chip potluck-cat-${need.id}`}>{need.label}</span>
                     <span>
@@ -460,10 +738,18 @@ export default function Potluck() {
                     </span>
                   </li>
                 ))}
+                {unclaimed.length > 0 && (
+                  <li>
+                    <a href="#supplies" className="potluck-chip potluck-cat-supplies">
+                      Supplies
+                    </a>
+                    <span>Still need someone for {listOf(unclaimed.map((s) => s.label.toLowerCase()))}</span>
+                  </li>
+                )}
               </ul>
             </div>
           )}
-          {loadState === 'ready' && needs.length === 0 && (
+          {loadState === 'ready' && needs.length === 0 && unclaimed.length === 0 && (
             <p className="potluck-needs potluck-needs-good">The meal looks well balanced. Bring whatever you like!</p>
           )}
 
@@ -474,7 +760,7 @@ export default function Potluck() {
           )}
 
           <form className="potluck-form" onSubmit={handleSubmit}>
-            <DishFields form={form} onChange={handleChange} idPrefix="add" />
+            <DishFields form={form} onChange={handleChange} idPrefix="add" allergies={allergies} />
             {formError && <p className="potluck-error">{formError}</p>}
             <button type="submit" className="btn-outline potluck-btn-solid" disabled={submitting}>
               {submitting ? 'Adding…' : 'Add to the list'}
@@ -565,6 +851,17 @@ export default function Potluck() {
                   )}
                 </div>
               ))}
+              <SuppliesCard
+                claims={claims}
+                onClaimed={(c) => setClaims((prev) => ({ ...prev, [c.id]: c }))}
+                onUnclaimed={(id) =>
+                  setClaims((prev) => {
+                    const next = { ...prev }
+                    delete next[id]
+                    return next
+                  })
+                }
+              />
             </div>
           )}
         </section>

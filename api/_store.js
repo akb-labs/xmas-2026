@@ -59,6 +59,8 @@ function hash(key) {
       count: () => redis('HLEN', key),
       set: (item) => redis('HSET', key, item.id, JSON.stringify(item)),
       remove: (...ids) => (ids.length ? redis('HDEL', key, ...ids) : 0),
+      // Only sets the field if nobody else has; returns true if this call won.
+      setIfAbsent: async (item) => Number(await redis('HSETNX', key, item.id, JSON.stringify(item))) === 1,
     }
   }
   if (!memory.has(key)) memory.set(key, new Map())
@@ -69,11 +71,14 @@ function hash(key) {
     count: async () => map.size,
     set: async (item) => map.set(item.id, item),
     remove: async (...ids) => ids.forEach((id) => map.delete(id)),
+    setIfAbsent: async (item) => (map.has(item.id) ? false : (map.set(item.id, item), true)),
   }
 }
 
 export const entriesStore = hash('potluck:entries')
 export const commentsStore = hash('potluck:comments')
+export const allergiesStore = hash('potluck:allergies')
+export const suppliesStore = hash('potluck:supplies') // supply id -> { id, name, claimedAt }
 
 export function send(res, status, body) {
   res.statusCode = status
