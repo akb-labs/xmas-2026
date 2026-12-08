@@ -210,6 +210,8 @@ function Comment({ comment, onRemoved }) {
 function CommentThread({ entry, comments, onAdded, onRemoved }) {
   const [name, setName] = useState(() => window.localStorage.getItem(NAME_KEY) || '')
   const [text, setText] = useState('')
+  // Opening a thread shows the comments; the form opens on request (or right away if there are none).
+  const [writing, setWriting] = useState(comments.length === 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -222,6 +224,7 @@ function CommentThread({ entry, comments, onAdded, onRemoved }) {
       window.localStorage.setItem(NAME_KEY, name.trim())
       onAdded(comment)
       setText('')
+      setWriting(false)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -238,29 +241,36 @@ function CommentThread({ entry, comments, onAdded, onRemoved }) {
           ))}
         </ul>
       )}
-      <form className="potluck-comment-form" onSubmit={handleSubmit}>
-        <input
-          aria-label="Your name"
-          placeholder="Your name"
-          required
-          maxLength={limits.name}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <textarea
-          aria-label={`Comment on ${entry.dish}`}
-          placeholder="Add a comment…"
-          required
-          rows={2}
-          maxLength={limits.comment}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {error && <p className="potluck-error">{error}</p>}
-        <button type="submit" className="potluck-comment-post" disabled={busy}>
-          {busy ? 'Posting…' : 'Post'}
+      {!writing && (
+        <button type="button" className="potluck-comment-add" onClick={() => setWriting(true)}>
+          + Add a comment
         </button>
-      </form>
+      )}
+      {writing && (
+        <form className="potluck-comment-form" onSubmit={handleSubmit}>
+          <input
+            aria-label="Your name"
+            placeholder="Your name"
+            required
+            maxLength={limits.name}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <textarea
+            aria-label={`Comment on ${entry.dish}`}
+            placeholder="Add a comment…"
+            required
+            rows={2}
+            maxLength={limits.comment}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {error && <p className="potluck-error">{error}</p>}
+          <button type="submit" className="potluck-comment-post" disabled={busy}>
+            {busy ? 'Posting…' : 'Post'}
+          </button>
+        </form>
+      )}
     </div>
   )
 }
@@ -344,7 +354,6 @@ function AllergySection({ allergies, onAdded, onRemoved, ready }) {
     <section className="potluck-allergies" aria-labelledby="allergies-heading">
       <div className="potluck-allergies-head">
         <h2 id="allergies-heading">Allergies</h2>
-        <p>Let everyone know so they can cook around them.</p>
       </div>
       {ready && allergies.length === 0 && <p className="potluck-muted">No allergies added yet.</p>}
       {allergies.length > 0 && (
@@ -357,15 +366,15 @@ function AllergySection({ allergies, onAdded, onRemoved, ready }) {
       <form className="potluck-allergy-form" onSubmit={handleSubmit}>
         <input
           aria-label="Allergy"
-          placeholder="Allergy (e.g. peanuts)"
+          placeholder="Allergy"
           required
           maxLength={limits.allergy}
           value={allergy}
           onChange={(e) => setAllergy(e.target.value)}
         />
         <input
-          aria-label="Who has it"
-          placeholder="Who has it"
+          aria-label="Name"
+          placeholder="Name"
           required
           maxLength={limits.name}
           value={name}
