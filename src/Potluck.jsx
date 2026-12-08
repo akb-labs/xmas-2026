@@ -1,0 +1,445 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { event, categories, limits } from './data/potluck'
+import { useModalDismiss } from './hooks/useModalDismiss'
+import { categorize } from './utils/categorize'
+import './potluck.css'
+
+const API = '/api/potluck'
+const NAME_KEY = 'potluck:name'
+const ESSENTIAL = new Set(['entree', 'side', 'dessert', 'drinks'])
+const categoryById = Object.fromEntries(categories.map((c) => [c.id, c]))
+// form.category is '' while the category is picked automatically from the dish
+// name, and holds an id once someone chooses one by hand.
+const emptyForm = { name: '', dish: '', category: '', notes: '' }
+const effectiveCategory = (form) => form.category || categorize(form.dish) || ''
+
+async function api(method, body) {
+  const response = await fetch(API, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || 'Something went wrong. Try again in a moment.')
+  return data
+}
+
+// Rank categories by how far below their target share they are, counting the
+// dish about to be added. Empty essentials (entrees, sides, desserts, drinks) go first.
+function getNeeds(entries) {
+  const counts = Object.fromEntries(categories.map((c) => [c.id, 0]))
+  entries.forEach((e) => {
+    if (e.category in counts) counts[e.category] += 1
+  })
+  const totalShare = categories.reduce((sum, c) => sum + c.share, 0)
+  const n = entries.length + 1
+  return categories
+    .map((c) => {
+      const count = counts[c.id]
+      const gap = (c.share / totalShare) * n - count
+      return { ...c, count, gap, urgent: count === 0 && ESSENTIAL.has(c.id) }
+    })
+    .filter((c) => c.gap > 0.35 || c.urgent)
+    .sort((a, b) => b.urgent - a.urgent || b.gap - a.gap)
+}
+
+function needMessage(need) {
+  if (need.count === 0) return `Nobody's bringing ${need.label.toLowerCase()} yet`
+  return `Only ${need.count} ${need.count === 1 ? 'dish' : 'dishes'} in ${need.label.toLowerCase()} so far`
+}
+
+function CategoryPicker({ form, onChange, idPrefix }) {
+  const guess = categorize(form.dish)
+  const current = effectiveCategory(form)
+
+  if (guess && !form.category) {
+    return (
+      <p className="potluck-autocat">
+        Goes under <strong>{categoryById[guess].label}</strong>{' '}
+        <button
+          type="button"
+          className="potluck-link"
+          onClick={() => onChange({ target: { name: 'category', value: guess } })}
+        >
+          change
+        </button>
+      </p>
+    )
+  }
+
+  return (
+    <div className="potluck-autocat">
+      <label htmlFor={`${idPrefix}-category`}>
+        {guess ? 'Category' : 'Not sure where this goes. Pick a category:'}
+      </label>
+      <select id={`${idPrefix}-category`} name="category" required value={current} onChange={onChange}>
+        <option value="" disabled>
+          Pick one…
+        </option>
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}: {c.hint}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function DishFields({ form, onChange, idPrefix }) {
+  return (
+    <>
+      <label htmlFor={`${idPrefix}-name`}>Your name</label>
+      <input
+        id={`${idPrefix}-name`}
+        name="name"
+        required
+        maxLength={limits.name}
+        value={form.name}
+        onChange={onChange}
+        autoComplete="name"
+      />
+
+      <label htmlFor={`${idPrefix}-dish`}>What you're bringing</label>
+      <input
+        id={`${idPrefix}-dish`}
+        name="dish"
+        required
+        maxLength={limits.dish}
+        value={form.dish}
+        onChange={onChange}
+        placeholder="e.g. Grandma's mac & cheese"
+      />
+
+      {form.dish.trim() && (
+        <CategoryPicker form={form} onChange={onChange} idPrefix={idPrefix} />
+      )}
+
+      <label htmlFor={`${idPrefix}-notes`}>
+        Notes <span className="potluck-optional">(optional)</span>
+      </label>
+      <input
+        id={`${idPrefix}-notes`}
+        name="notes"
+        maxLength={limits.notes}
+        value={form.notes}
+        onChange={onChange}
+        placeholder="vegan, has nuts, serves 10…"
+      />
+    </>
+  )
+}
+
+function EditModal({ entry, onClose, onSaved, onRemoved }) {
+  const [form, setForm] = useState({
+    name: entry.name,
+    dish: entry.dish,
+    // Stay automatic if the saved category is what the dish name suggests.
+    category: categorize(entry.dish) === entry.category ? '' : entry.category,
+    notes: entry.notes || '',
+  })
+  // step: editing -> confirm-save | confirm-remove
+  const [step, setStep] = useState('editing')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const { overlayRef, handleOverlayClick } = useModalDismiss(onClose)
+
+  const next = { ...form, category: effectiveCategory(form) }
+  const changes = ['name', 'dish', 'category', 'notes'].filter(
+    (key) => next[key].trim() !== (entry[key] || '').trim(),
+  )
+
+  function handleChange(e) {
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  async function run(action) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  const save = () =>
+    run(async () => {
+      const { entry: updated } = await api('PUT', { ...next, id: entry.id, updatedAt: entry.updatedAt })
+      onSaved(updated)
+    })
+
+  const remove = () =>
+    run(async () => {
+      await api('DELETE', { id: entry.id, updatedAt: entry.updatedAt })
+      onRemoved(entry.id)
+    })
+
+  const show = (key, value) => (key === 'category' ? categoryById[value]?.label : value) || '(blank)'
+
+  return (
+    <div className="modal-overlay" ref={overlayRef} onClick={handleOverlayClick}>
+      <div className="modal-content potluck-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+
+        {step === 'editing' && (
+          <form
+            className="potluck-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setError('')
+              setStep('confirm-save')
+            }}
+          >
+            <h2 id="edit-title">Edit “{entry.dish}”</h2>
+            <DishFields form={form} onChange={handleChange} idPrefix="edit" />
+            {error && <p className="potluck-error">{error}</p>}
+            <div className="potluck-modal-actions">
+              <button type="submit" className="btn-outline" disabled={changes.length === 0}>
+                Review changes
+              </button>
+              <button type="button" className="potluck-link-danger" onClick={() => setStep('confirm-remove')}>
+                Remove this dish
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 'confirm-save' && (
+          <div className="potluck-confirm">
+            <h2 id="edit-title">Save these changes?</h2>
+            <ul className="potluck-diff">
+              {changes.map((key) => (
+                <li key={key}>
+                  <span className="potluck-diff-label">{key}</span>
+                  <s>{show(key, entry[key])}</s> → <strong>{show(key, next[key])}</strong>
+                </li>
+              ))}
+            </ul>
+            {error && <p className="potluck-error">{error}</p>}
+            <div className="potluck-modal-actions">
+              <button type="button" className="btn-outline potluck-btn-solid" onClick={save} disabled={busy}>
+                {busy ? 'Saving…' : 'Yes, save changes'}
+              </button>
+              <button type="button" className="btn-outline" onClick={() => setStep('editing')} disabled={busy}>
+                Go back
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 'confirm-remove' && (
+          <div className="potluck-confirm">
+            <h2 id="edit-title">Remove this dish?</h2>
+            <p>
+              <strong>{entry.dish}</strong> from {entry.name} will be taken off the list for everyone.
+            </p>
+            {error && <p className="potluck-error">{error}</p>}
+            <div className="potluck-modal-actions">
+              <button type="button" className="btn-outline potluck-btn-danger" onClick={remove} disabled={busy}>
+                {busy ? 'Removing…' : 'Yes, remove it'}
+              </button>
+              <button type="button" className="btn-outline" onClick={() => setStep('editing')} disabled={busy}>
+                Keep it
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default function Potluck() {
+  const [entries, setEntries] = useState([])
+  const [loadState, setLoadState] = useState('loading') // loading | ready | error
+  const [loadError, setLoadError] = useState('')
+  const [form, setForm] = useState(emptyForm)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [justAdded, setJustAdded] = useState(null)
+  const [editing, setEditing] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      const { entries: list } = await api('GET')
+      setEntries(list)
+      setLoadState('ready')
+    } catch (err) {
+      setLoadError(err.message)
+      setLoadState((s) => (s === 'ready' ? s : 'error'))
+    }
+  }, [])
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(NAME_KEY)
+    if (saved) setForm((prev) => ({ ...prev, name: saved }))
+    load()
+    // Keep the list fresh while the page is open.
+    const interval = setInterval(() => document.visibilityState === 'visible' && load(), 20000)
+    window.addEventListener('focus', load)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', load)
+    }
+  }, [load])
+
+  const needs = useMemo(() => getNeeds(entries), [entries])
+  const grouped = useMemo(
+    () =>
+      categories.map((c) => ({ ...c, items: entries.filter((e) => e.category === c.id) })),
+    [entries],
+  )
+
+  function handleChange(e) {
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setSubmitting(true)
+    setFormError('')
+    try {
+      const { entry } = await api('POST', { ...form, category: effectiveCategory(form) })
+      window.localStorage.setItem(NAME_KEY, form.name.trim())
+      setEntries((prev) => [...prev, entry])
+      setJustAdded(entry)
+      setForm({ ...emptyForm, name: form.name })
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="potluck">
+
+      <header className="potluck-header">
+        <p className="eyebrow">potluck sign-up</p>
+        <h1 className="potluck-title">{event.title}</h1>
+        <p className="potluck-meta">
+          {event.date}
+          {event.location && ` · ${event.location}`}
+        </p>
+        {event.note && <p className="potluck-note">{event.note}</p>}
+      </header>
+
+      <div className="potluck-layout">
+        <section className="potluck-panel" aria-labelledby="add-heading">
+          <h2 id="add-heading">Add your dish</h2>
+
+          {loadState === 'ready' && needs.length > 0 && (
+            <div className="potluck-needs">
+              <p className="potluck-needs-title">
+                {entries.length === 0 ? 'Nothing yet. Be the first! The meal still needs:' : 'The meal could use:'}
+              </p>
+              <ul>
+                {needs.slice(0, 4).map((need) => (
+                  <li key={need.id}>
+                    <span className="potluck-chip">{need.label}</span>
+                    <span>
+                      {entries.length === 0 ? need.hint : `${needMessage(need)} (${need.hint})`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {loadState === 'ready' && needs.length === 0 && (
+            <p className="potluck-needs potluck-needs-good">The meal looks well balanced. Bring whatever you like!</p>
+          )}
+
+          {justAdded && (
+            <p className="potluck-success" role="status">
+              Thanks! <strong>{justAdded.dish}</strong> is on the list.
+            </p>
+          )}
+
+          <form className="potluck-form" onSubmit={handleSubmit}>
+            <DishFields form={form} onChange={handleChange} idPrefix="add" />
+            {formError && <p className="potluck-error">{formError}</p>}
+            <button type="submit" className="btn-outline potluck-btn-solid" disabled={submitting}>
+              {submitting ? 'Adding…' : 'Add to the list'}
+            </button>
+          </form>
+        </section>
+
+        <section className="potluck-board" aria-labelledby="board-heading">
+          <div className="potluck-board-head">
+            <h2 id="board-heading">What's coming</h2>
+            {loadState === 'ready' && (
+              <span className="potluck-count">
+                {entries.length} {entries.length === 1 ? 'dish' : 'dishes'}
+              </span>
+            )}
+          </div>
+
+          {loadState === 'loading' && <p className="potluck-muted">Loading the list…</p>}
+          {loadState === 'error' && (
+            <p className="potluck-error">
+              Couldn't load the list: {loadError}{' '}
+              <button type="button" className="potluck-link" onClick={load}>
+                Try again
+              </button>
+            </p>
+          )}
+
+          {loadState === 'ready' && (
+            <div className="potluck-grid">
+              {grouped.map((group) => (
+                <div key={group.id} className={`potluck-category${group.items.length === 0 ? ' is-empty' : ''}`}>
+                  <h3>
+                    {group.label} <span className="potluck-category-count">{group.items.length}</span>
+                  </h3>
+                  {group.items.length === 0 ? (
+                    <p className="potluck-muted">Nothing yet</p>
+                  ) : (
+                    <ul>
+                      {group.items.map((item) => (
+                        <li key={item.id} className="potluck-item">
+                          <div>
+                            <span className="potluck-item-dish">{item.dish}</span>
+                            <span className="potluck-item-name">{item.name}</span>
+                            {item.notes && <span className="potluck-item-notes">{item.notes}</span>}
+                          </div>
+                          <button
+                            type="button"
+                            className="potluck-edit"
+                            onClick={() => setEditing(item)}
+                            aria-label={`Edit ${item.dish}`}
+                          >
+                            Edit
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {editing && (
+        <EditModal
+          entry={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)))
+            setEditing(null)
+          }}
+          onRemoved={(id) => {
+            setEntries((prev) => prev.filter((e) => e.id !== id))
+            if (justAdded?.id === id) setJustAdded(null)
+            setEditing(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
