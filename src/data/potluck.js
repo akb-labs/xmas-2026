@@ -30,6 +30,10 @@ export const supplies = [
   { id: 'ice', label: 'Ice' },
 ]
 
+// Polls shown inside a dish category's card while that category is still empty;
+// the poll disappears once someone signs up for a dish in it. One vote per browser.
+export const polls = [{ id: 'need-apps', category: 'appetizer', question: 'Do we need apps?', options: ['Yes', 'No'] }]
+
 // Emoji people can react with, on dishes and comments.
 export const reactionEmoji = ['😋', '❤️', '🙌', '😂', '🔥', '🎄']
 

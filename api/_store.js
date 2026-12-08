@@ -78,6 +78,7 @@ function hash(key) {
 export const entriesStore = hash('potluck:entries')
 export const commentsStore = hash('potluck:comments')
 export const allergiesStore = hash('potluck:allergies')
+export const votesStore = hash('potluck:votes') // `${pollId}:${deviceId}` -> vote
 export const reactionsStore = hash('potluck:reactions') // `${targetId}:${emoji}:${deviceId}` -> reaction
 export const suppliesStore = hash('potluck:supplies') // supply id -> { id, name, claimedAt }
 

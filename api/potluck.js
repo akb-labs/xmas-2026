@@ -1,10 +1,10 @@
 // Vercel serverless function: GET/POST/PUT/DELETE /api/potluck
-// GET returns everything on the page: dishes, comments, allergies and supply claims.
+// GET returns everything on the page: dishes, comments, allergies, supply claims, reactions and votes.
 // Comments, allergies and supplies are changed through their own routes in api/.
 import { randomUUID } from 'node:crypto'
 import { categoryIds, limits } from '../src/data/potluck.js'
 import { categorize } from '../src/utils/categorize.js'
-import { entriesStore, commentsStore, allergiesStore, suppliesStore, reactionsStore, send, readBody, clean, storageMissing } from './_store.js'
+import { entriesStore, commentsStore, allergiesStore, suppliesStore, reactionsStore, votesStore, send, readBody, clean, storageMissing } from './_store.js'
 
 function validate(body) {
   const fields = {
@@ -28,12 +28,13 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const [entries, comments, allergies, supplies, reactions] = await Promise.all([
+      const [entries, comments, allergies, supplies, reactions, votes] = await Promise.all([
         entriesStore.all(),
         commentsStore.all(),
         allergiesStore.all(),
         suppliesStore.all(),
         reactionsStore.all(),
+        votesStore.all(),
       ])
       const byDate = (a, b) => a.createdAt.localeCompare(b.createdAt)
       return send(res, 200, {
@@ -42,6 +43,7 @@ export default async function handler(req, res) {
         allergies: allergies.sort(byDate),
         supplies, // claims only; the list of supplies is in src/data/potluck.js
         reactions: reactions.sort(byDate),
+        votes: votes.sort(byDate),
       })
     }
 

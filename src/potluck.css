@@ -558,7 +558,7 @@ p.potluck-autocat {
   border-radius: 10px;
   box-shadow: 0 4px 14px rgba(31, 77, 58, 0.06);
   padding: 1.25rem 1.5rem;
-  margin-bottom: 2.5rem;
+  margin-bottom: 1.5rem;
 }
 
 .potluck-allergies-head {
@@ -875,5 +875,109 @@ a.potluck-chip {
 
 .potluck-reaction-picker .potluck-reaction-close {
   font-size: 0.9rem;
+  color: #8a8172;
+}
+
+/* --- Polls (inside an empty category card) --- */
+
+.potluck-poll {
+  margin-top: 0.85rem;
+  padding: 0.85rem;
+  background: var(--gold-soft);
+  border-radius: 8px;
+}
+
+.potluck-poll h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+  display: block;
+}
+
+.potluck-poll h3::before {
+  content: 'POLL';
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--gold-ink);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.05em;
+}
+
+.potluck-poll-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.potluck-poll-option {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border: 1.5px solid #cfc6b5;
+  border-radius: 10px;
+  background: var(--white);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.potluck-poll-option:hover {
+  border-color: var(--pine);
+}
+
+.potluck-poll-option.is-mine {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 1px var(--pine);
+}
+
+.potluck-poll-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(47, 122, 74, 0.12);
+  transition: width 0.3s ease;
+}
+
+.potluck-poll-option.is-mine .potluck-poll-bar {
+  background: rgba(47, 122, 74, 0.22);
+}
+
+.potluck-poll-label,
+.potluck-poll-count,
+.potluck-poll-voters {
+  position: relative;
+}
+
+.potluck-poll-label {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--pine);
+}
+
+.potluck-poll-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: #5b5346;
+}
+
+.potluck-poll-voters {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: #6b6252;
+}
+
+.potluck-poll-meta {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
   color: #8a8172;
 }

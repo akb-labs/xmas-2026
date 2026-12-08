@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { event, categories, supplies, limits, reactionEmoji } from './data/potluck'
+import { event, categories, supplies, limits, reactionEmoji, polls } from './data/potluck'
 import { useModalDismiss } from './hooks/useModalDismiss'
 import { categorize } from './utils/categorize'
 import './potluck.css'
@@ -476,6 +476,76 @@ function AllergySection({ allergies, onAdded, onRemoved, ready }) {
   )
 }
 
+function Poll({ poll, votes, deviceId, onVote, onUnvote }) {
+  const [error, setError] = useState('')
+  const pollVotes = votes.filter((v) => v.pollId === poll.id)
+  const myVote = pollVotes.find((v) => v.deviceId === deviceId)
+  const total = pollVotes.length
+
+  async function choose(option) {
+    setError('')
+    const name = window.localStorage.getItem(NAME_KEY) || ''
+    try {
+      if (myVote?.option === option) {
+        onUnvote(myVote) // tapping your own choice again takes the vote back
+        await api('DELETE', { pollId: poll.id, deviceId }, '/api/votes')
+      } else {
+        const vote = {
+          id: `${poll.id}:${deviceId}`,
+          pollId: poll.id,
+          option,
+          deviceId,
+          name,
+          createdAt: new Date().toISOString(),
+        }
+        onVote(vote)
+        await api('POST', { pollId: poll.id, option, deviceId, name }, '/api/votes')
+      }
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <div className="potluck-poll">
+      <h3>{poll.question}</h3>
+      <div className="potluck-poll-options">
+        {poll.options.map((option) => {
+          const voters = pollVotes.filter((v) => v.option === option)
+          const share = total ? Math.round((voters.length / total) * 100) : 0
+          const mine = myVote?.option === option
+          return (
+            <button
+              key={option}
+              type="button"
+              className={`potluck-poll-option${mine ? ' is-mine' : ''}`}
+              onClick={() => choose(option)}
+              aria-pressed={mine}
+            >
+              <span className="potluck-poll-bar" style={{ width: `${share}%` }} aria-hidden="true" />
+              <span className="potluck-poll-label">
+                {mine && <span aria-hidden="true">✓ </span>}
+                {option}
+              </span>
+              <span className="potluck-poll-count">
+                {voters.length} {voters.length === 1 ? 'vote' : 'votes'}
+              </span>
+              {voters.length > 0 && (
+                <span className="potluck-poll-voters">{voters.map((v) => v.name || 'Someone').join(', ')}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      <p className="potluck-poll-meta">
+        {total === 0 ? 'No votes yet. ' : `${total} ${total === 1 ? 'vote' : 'votes'}. `}
+        {myVote ? 'Tap your choice again to take back your vote.' : 'Tap to vote.'}
+      </p>
+      {error && <p className="potluck-error">{error}</p>}
+    </div>
+  )
+}
+
 function SupplyRow({ supply, claim, onClaimed, onUnclaimed }) {
   const [mode, setMode] = useState('idle') // idle | claiming | confirm-unclaim
   const [name, setName] = useState('')
@@ -730,6 +800,7 @@ export default function Potluck() {
   const [allergies, setAllergies] = useState([])
   const [claims, setClaims] = useState({}) // supply id -> claim
   const [reactions, setReactions] = useState([])
+  const [votes, setVotes] = useState([])
   const [deviceId] = useState(() => getDeviceId())
   const [openThread, setOpenThread] = useState(null)
   const [loadState, setLoadState] = useState('loading') // loading | ready | error
@@ -748,6 +819,7 @@ export default function Potluck() {
       setAllergies(data.allergies || [])
       setClaims(Object.fromEntries((data.supplies || []).map((c) => [c.id, c])))
       setReactions(data.reactions || [])
+      setVotes(data.votes || [])
       setLoadState('ready')
     } catch (err) {
       setLoadError(err.message)
@@ -918,7 +990,22 @@ export default function Potluck() {
                       {group.label} <span className="potluck-category-count">{group.items.length}</span>
                     </h3>
                     {group.items.length === 0 ? (
-                      <p className="potluck-muted">Nothing yet</p>
+                      <>
+                        <p className="potluck-muted">Nothing yet</p>
+                        {/* A category's poll shows only until someone signs up for a dish in it. */}
+                        {polls
+                          .filter((poll) => poll.category === group.id)
+                          .map((poll) => (
+                            <Poll
+                              key={poll.id}
+                              poll={poll}
+                              votes={votes}
+                              deviceId={deviceId}
+                              onVote={(vote) => setVotes((prev) => [...prev.filter((v) => v.id !== vote.id), vote])}
+                              onUnvote={(vote) => setVotes((prev) => prev.filter((v) => v.id !== vote.id))}
+                            />
+                          ))}
+                      </>
                     ) : (
                       <ul>
                         {group.items.map((item) => (
