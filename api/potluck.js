@@ -1,21 +1,48 @@
 // Vercel serverless function: GET/POST/PUT/DELETE /api/potluck
 //
-// Storage: Upstash Redis (Vercel dashboard → Storage → Upstash for Redis).
-// Connecting it sets KV_REST_API_URL / KV_REST_API_TOKEN (or the UPSTASH_* names).
-// Without those, local dev falls back to an in-memory store.
+// Storage: Redis, connected in the Vercel dashboard (Storage → Upstash for Redis,
+// or any Redis that sets a REDIS_URL). Without it, local dev uses an in-memory store.
 import { randomUUID } from 'node:crypto'
 import { categoryIds, limits } from '../src/data/potluck.js'
 import { categorize } from '../src/utils/categorize.js'
 
 const KEY = 'potluck:entries'
 
-const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
-const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
+// Find the connection settings whatever prefix the integration used
+// (KV_REST_API_URL, UPSTASH_REDIS_REST_URL, STORAGE_KV_REST_API_URL, …).
+function findEnv(...suffixes) {
+  for (const suffix of suffixes) {
+    const name = Object.keys(process.env).find((key) => key === suffix || key.endsWith(`_${suffix}`))
+    if (name && process.env[name]) return process.env[name]
+  }
+  return undefined
+}
+
+const REST_URL = findEnv('KV_REST_API_URL', 'REDIS_REST_URL')
+const REST_TOKEN = findEnv('KV_REST_API_TOKEN', 'REDIS_REST_TOKEN')
+// A plain redis:// connection string (e.g. Redis Cloud), used if there's no REST API.
+const TCP_URL = REST_URL && REST_TOKEN ? undefined : findEnv('REDIS_URL', 'KV_URL')
+const HAS_STORAGE = Boolean((REST_URL && REST_TOKEN) || TCP_URL)
+
+let tcpClient
+async function getTcpClient() {
+  if (!tcpClient) {
+    const { createClient } = await import('redis')
+    tcpClient = createClient({ url: TCP_URL })
+    tcpClient.on('error', (err) => console.error('Redis error', err))
+    await tcpClient.connect()
+  }
+  return tcpClient
+}
 
 async function redis(...command) {
-  const response = await fetch(REDIS_URL, {
+  if (!REST_URL || !REST_TOKEN) {
+    const client = await getTcpClient()
+    return client.sendCommand(command.map(String))
+  }
+  const response = await fetch(REST_URL, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${REST_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(command),
   })
   const data = await response.json()
@@ -26,7 +53,7 @@ async function redis(...command) {
 // Hash of id -> JSON entry. Each entry is its own field, so two people
 // saving at once never clobber each other.
 const memory = (globalThis.__potluckMemory ??= new Map())
-const store = REDIS_URL
+const store = HAS_STORAGE
   ? {
       all: async () => ((await redis('HVALS', KEY)) || []).map((v) => JSON.parse(v)),
       get: async (id) => {
@@ -78,7 +105,7 @@ function validate(body) {
 }
 
 export default async function handler(req, res) {
-  if (!REDIS_URL && process.env.VERCEL) {
+  if (!HAS_STORAGE && process.env.VERCEL) {
     return send(res, 500, { error: 'Storage isn’t connected yet. Add Upstash Redis to this Vercel project.' })
   }
 
