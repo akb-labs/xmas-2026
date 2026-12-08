@@ -21,4 +21,4 @@ export const categories = [
 
 export const categoryIds = categories.map((c) => c.id)
 
-export const limits = { name: 60, dish: 80, notes: 160, maxEntries: 300 }
+export const limits = { name: 60, dish: 80, notes: 160, comment: 300, maxEntries: 300, maxComments: 2000 }

@@ -253,6 +253,7 @@ p.potluck-autocat {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 1rem;
+  align-items: start;
 }
 
 .potluck-category {
@@ -316,12 +317,15 @@ p.potluck-autocat {
 }
 
 .potluck-item {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.potluck-item-row {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--line);
 }
 
 .potluck-item:first-child {
@@ -329,7 +333,7 @@ p.potluck-autocat {
   padding-top: 0;
 }
 
-.potluck-item > div {
+.potluck-item-text {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -423,4 +427,105 @@ p.potluck-autocat {
   .potluck-panel {
     position: static;
   }
+}
+
+/* --- Comments --- */
+
+.potluck-comment-toggle {
+  margin-top: 0.4rem;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--cat, var(--cranberry));
+  cursor: pointer;
+}
+
+.potluck-comment-toggle:hover {
+  text-decoration: underline;
+}
+
+.potluck-thread {
+  margin-top: 0.6rem;
+  padding: 0.75rem;
+  background: var(--cream);
+  border-radius: 8px;
+  border-left: 3px solid var(--cat, var(--cranberry));
+}
+
+.potluck-thread ul {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.potluck-comment p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.potluck-comment-time {
+  color: #8a8172;
+  font-size: 0.78rem;
+}
+
+.potluck-comment-delete {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.75rem;
+  color: #8a8172;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.potluck-comment-delete:hover {
+  color: var(--cranberry);
+}
+
+.potluck-comment-confirm {
+  font-size: 0.8rem !important;
+}
+
+.potluck-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.potluck-comment-form input,
+.potluck-comment-form textarea {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #cfc6b5;
+  border-radius: 6px;
+  background: var(--white);
+  resize: vertical;
+  width: 100%;
+}
+
+.potluck-comment-post {
+  align-self: flex-start;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--cat, var(--cranberry));
+  color: var(--white);
+  cursor: pointer;
+}
+
+.potluck-comment-post:disabled {
+  opacity: 0.6;
+  cursor: default;
 }

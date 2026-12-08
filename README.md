@@ -5,14 +5,14 @@ A one-page site where guests add their name and dish. Dishes are sorted into cat
 - Event details and categories: `src/data/potluck.js`
 - Dish → category keywords: `src/utils/categorize.js`
 - Page: `src/Potluck.jsx`, styles in `src/base.css` and `src/potluck.css`
-- API: `api/potluck.js` (a Vercel serverless function)
+- API: `api/potluck.js` (dishes) and `api/comments.js` (comments), sharing storage code in `api/_store.js`
 
 ## Hosting on Vercel
 
 1. Import this repository as a new Vercel project (default settings).
 2. In the project, open **Storage** → add **Upstash for Redis** (free plan) and connect it to the project, then redeploy. The API finds the connection settings it creates (`KV_REST_API_URL` / `KV_REST_API_TOKEN`, with any prefix, or a `REDIS_URL`). Without it, the page shows an error instead of the list.
 
-To clear the list, delete the `potluck:entries` key in the Upstash data browser.
+To clear everything, delete the `potluck:entries` and `potluck:comments` keys in the Upstash data browser.
 
 ## Local development
 

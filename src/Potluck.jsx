@@ -13,8 +13,8 @@ const categoryById = Object.fromEntries(categories.map((c) => [c.id, c]))
 const emptyForm = { name: '', dish: '', category: '', notes: '' }
 const effectiveCategory = (form) => form.category || categorize(form.dish) || ''
 
-async function api(method, body) {
-  const response = await fetch(API, {
+async function api(method, body, url = API) {
+  const response = await fetch(url, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -127,6 +127,117 @@ function DishFields({ form, onChange, idPrefix }) {
         placeholder="vegan, has nuts, serves 10…"
       />
     </>
+  )
+}
+
+
+function timeAgo(iso) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function Comment({ comment, onRemoved }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function remove() {
+    setBusy(true)
+    setError('')
+    try {
+      await api('DELETE', { id: comment.id }, '/api/comments')
+      onRemoved(comment.id)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="potluck-comment">
+      <p>
+        <strong>{comment.name}</strong> <span className="potluck-comment-time">{timeAgo(comment.createdAt)}</span>
+      </p>
+      <p className="potluck-comment-text">{comment.text}</p>
+      {confirming ? (
+        <p className="potluck-comment-confirm">
+          Delete this comment?{' '}
+          <button type="button" className="potluck-link-danger" onClick={remove} disabled={busy}>
+            {busy ? 'Deleting…' : 'Yes, delete'}
+          </button>{' '}
+          <button type="button" className="potluck-link" onClick={() => setConfirming(false)} disabled={busy}>
+            Keep
+          </button>
+        </p>
+      ) : (
+        <button type="button" className="potluck-comment-delete" onClick={() => setConfirming(true)}>
+          delete
+        </button>
+      )}
+      {error && <p className="potluck-error">{error}</p>}
+    </li>
+  )
+}
+
+function CommentThread({ entry, comments, onAdded, onRemoved }) {
+  const [name, setName] = useState(() => window.localStorage.getItem(NAME_KEY) || '')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const { comment } = await api('POST', { entryId: entry.id, name, text }, '/api/comments')
+      window.localStorage.setItem(NAME_KEY, name.trim())
+      onAdded(comment)
+      setText('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="potluck-thread">
+      {comments.length > 0 && (
+        <ul>
+          {comments.map((c) => (
+            <Comment key={c.id} comment={c} onRemoved={onRemoved} />
+          ))}
+        </ul>
+      )}
+      <form className="potluck-comment-form" onSubmit={handleSubmit}>
+        <input
+          aria-label="Your name"
+          placeholder="Your name"
+          required
+          maxLength={limits.name}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <textarea
+          aria-label={`Comment on ${entry.dish}`}
+          placeholder="Add a comment…"
+          required
+          rows={2}
+          maxLength={limits.comment}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {error && <p className="potluck-error">{error}</p>}
+        <button type="submit" className="potluck-comment-post" disabled={busy}>
+          {busy ? 'Posting…' : 'Post'}
+        </button>
+      </form>
+    </div>
   )
 }
 
@@ -255,6 +366,8 @@ function EditModal({ entry, onClose, onSaved, onRemoved }) {
 
 export default function Potluck() {
   const [entries, setEntries] = useState([])
+  const [comments, setComments] = useState([])
+  const [openThread, setOpenThread] = useState(null)
   const [loadState, setLoadState] = useState('loading') // loading | ready | error
   const [loadError, setLoadError] = useState('')
   const [form, setForm] = useState(emptyForm)
@@ -265,8 +378,9 @@ export default function Potluck() {
 
   const load = useCallback(async () => {
     try {
-      const { entries: list } = await api('GET')
+      const { entries: list, comments: commentList = [] } = await api('GET')
       setEntries(list)
+      setComments(commentList)
       setLoadState('ready')
     } catch (err) {
       setLoadError(err.message)
@@ -401,19 +515,50 @@ export default function Potluck() {
                     <ul>
                       {group.items.map((item) => (
                         <li key={item.id} className="potluck-item">
-                          <div>
-                            <span className="potluck-item-dish">{item.dish}</span>
-                            <span className="potluck-item-name">{item.name}</span>
-                            {item.notes && <span className="potluck-item-notes">{item.notes}</span>}
+                          <div className="potluck-item-row">
+                            <div className="potluck-item-text">
+                              <span className="potluck-item-dish">{item.dish}</span>
+                              <span className="potluck-item-name">{item.name}</span>
+                              {item.notes && <span className="potluck-item-notes">{item.notes}</span>}
+                            </div>
+                            <button
+                              type="button"
+                              className="potluck-edit"
+                              onClick={() => setEditing(item)}
+                              aria-label={`Edit ${item.dish}`}
+                            >
+                              Edit
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            className="potluck-edit"
-                            onClick={() => setEditing(item)}
-                            aria-label={`Edit ${item.dish}`}
-                          >
-                            Edit
-                          </button>
+                          {(() => {
+                            const thread = comments.filter((c) => c.entryId === item.id)
+                            const open = openThread === item.id
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  className="potluck-comment-toggle"
+                                  aria-expanded={open}
+                                  onClick={() => setOpenThread(open ? null : item.id)}
+                                >
+                                  💬{' '}
+                                  {open
+                                    ? 'Hide comments'
+                                    : thread.length === 0
+                                      ? 'Comment'
+                                      : `${thread.length} ${thread.length === 1 ? 'comment' : 'comments'}`}
+                                </button>
+                                {open && (
+                                  <CommentThread
+                                    entry={item}
+                                    comments={thread}
+                                    onAdded={(c) => setComments((prev) => [...prev, c])}
+                                    onRemoved={(id) => setComments((prev) => prev.filter((c) => c.id !== id))}
+                                  />
+                                )}
+                              </>
+                            )
+                          })()}
                         </li>
                       ))}
                     </ul>
@@ -435,6 +580,7 @@ export default function Potluck() {
           }}
           onRemoved={(id) => {
             setEntries((prev) => prev.filter((e) => e.id !== id))
+            setComments((prev) => prev.filter((c) => c.entryId !== id))
             if (justAdded?.id === id) setJustAdded(null)
             setEditing(null)
           }}
