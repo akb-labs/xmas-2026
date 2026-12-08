@@ -30,6 +30,9 @@ export const supplies = [
   { id: 'ice', label: 'Ice' },
 ]
 
+// Emoji people can react with, on dishes and comments.
+export const reactionEmoji = ['😋', '❤️', '🙌', '😂', '🔥', '🎄']
+
 export const categoryIds = categories.map((c) => c.id)
 export const supplyIds = supplies.map((s) => s.id)
 

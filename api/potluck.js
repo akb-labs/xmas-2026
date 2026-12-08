@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { categoryIds, limits } from '../src/data/potluck.js'
 import { categorize } from '../src/utils/categorize.js'
-import { entriesStore, commentsStore, allergiesStore, suppliesStore, send, readBody, clean, storageMissing } from './_store.js'
+import { entriesStore, commentsStore, allergiesStore, suppliesStore, reactionsStore, send, readBody, clean, storageMissing } from './_store.js'
 
 function validate(body) {
   const fields = {
@@ -28,11 +28,12 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const [entries, comments, allergies, supplies] = await Promise.all([
+      const [entries, comments, allergies, supplies, reactions] = await Promise.all([
         entriesStore.all(),
         commentsStore.all(),
         allergiesStore.all(),
         suppliesStore.all(),
+        reactionsStore.all(),
       ])
       const byDate = (a, b) => a.createdAt.localeCompare(b.createdAt)
       return send(res, 200, {
@@ -40,6 +41,7 @@ export default async function handler(req, res) {
         comments: comments.sort(byDate),
         allergies: allergies.sort(byDate),
         supplies, // claims only; the list of supplies is in src/data/potluck.js
+        reactions: reactions.sort(byDate),
       })
     }
 
@@ -64,9 +66,12 @@ export default async function handler(req, res) {
       }
       if (req.method === 'DELETE') {
         await entriesStore.remove(existing.id)
-        // Remove the dish's comments too.
+        // Remove the dish's comments and reactions too.
         const orphaned = (await commentsStore.all()).filter((c) => c.entryId === existing.id)
         await commentsStore.remove(...orphaned.map((c) => c.id))
+        const targets = new Set([existing.id, ...orphaned.map((c) => c.id)])
+        const reactions = (await reactionsStore.all()).filter((r) => targets.has(r.targetId))
+        await reactionsStore.remove(...reactions.map((r) => r.id))
         return send(res, 200, { ok: true })
       }
       const { fields, error } = validate(body)

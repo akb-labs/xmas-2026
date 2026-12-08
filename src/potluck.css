@@ -770,3 +770,110 @@ p.potluck-autocat {
 a.potluck-chip {
   text-decoration: none;
 }
+
+/* --- Emoji reactions --- */
+
+.potluck-item-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.45rem;
+}
+
+.potluck-item-footer .potluck-comment-toggle {
+  margin-top: 0;
+}
+
+.potluck-reactions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.potluck-reactions.is-compact {
+  margin: 0.3rem 0 0.15rem;
+}
+
+.potluck-reaction,
+.potluck-reaction-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #5b5346;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.potluck-reaction span {
+  font-size: 0.95rem;
+}
+
+.potluck-reaction:hover,
+.potluck-reaction-add:hover {
+  border-color: var(--cat, var(--cranberry));
+}
+
+.potluck-reaction.is-mine {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.potluck-reaction-add {
+  color: #8a8172;
+  font-size: 0.95rem;
+  padding: 0 0.45rem;
+}
+
+.potluck-reaction-add span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-left: -0.1rem;
+}
+
+.potluck-reactions.is-compact .potluck-reaction,
+.potluck-reactions.is-compact .potluck-reaction-add {
+  height: 1.5rem;
+  font-size: 0.75rem;
+}
+
+.potluck-reaction-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px rgba(31, 77, 58, 0.12);
+}
+
+.potluck-reaction-picker button {
+  border: none;
+  background: none;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0.2rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.potluck-reaction-picker button:hover {
+  background: var(--gold-soft);
+  transform: scale(1.15);
+}
+
+.potluck-reaction-picker .potluck-reaction-close {
+  font-size: 0.9rem;
+  color: #8a8172;
+}

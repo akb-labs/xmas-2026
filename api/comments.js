@@ -2,7 +2,7 @@
 // Comments are listed by GET /api/potluck alongside the dishes.
 import { randomUUID } from 'node:crypto'
 import { limits } from '../src/data/potluck.js'
-import { entriesStore, commentsStore, send, readBody, clean, storageMissing } from './_store.js'
+import { entriesStore, commentsStore, reactionsStore, send, readBody, clean, storageMissing } from './_store.js'
 
 export default async function handler(req, res) {
   if (storageMissing(res)) return
@@ -31,6 +31,8 @@ export default async function handler(req, res) {
         return send(res, 404, { error: 'That comment was already removed.' })
       }
       await commentsStore.remove(String(body.id))
+      const reactions = (await reactionsStore.all()).filter((r) => r.targetId === String(body.id))
+      await reactionsStore.remove(...reactions.map((r) => r.id))
       return send(res, 200, { ok: true })
     }
 
